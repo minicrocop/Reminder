@@ -1,6 +1,6 @@
 import type { Completion, Reminder, Snapshot, User } from './types';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8787';
+const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8787';
 
 export class ApiError extends Error {
   status: number;
@@ -26,9 +26,12 @@ async function request<T>(path: string, options: { method?: string; token?: stri
     throw new ApiError(0, 'Could not reach the reminders server');
   }
 
-  const data = (await response.json().catch(() => ({}))) as { error?: string } & T;
+  const data = (await response.json().catch(() => null)) as ({ error?: string } & T) | null;
   if (!response.ok) {
-    throw new ApiError(response.status, data.error ?? 'Request failed');
+    throw new ApiError(response.status, data?.error ?? 'The reminders server returned an unexpected response');
+  }
+  if (!data) {
+    throw new ApiError(response.status, 'The reminders server returned an unexpected response');
   }
   return data;
 }
