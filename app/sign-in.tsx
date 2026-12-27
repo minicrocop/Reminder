@@ -1,7 +1,11 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Text, TextInput } from '@/components/AppText';
+import { SocialSignIn } from '@/components/SocialSignIn';
+import { theme } from '@/constants/theme';
 import { useSession } from '@/lib/session';
 
 export default function SignInScreen() {
@@ -25,79 +29,108 @@ export default function SignInScreen() {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Reminders</Text>
-      <Text style={styles.subtitle}>Sign in to see your reminders on this device and on the web.</Text>
-      <TextInput
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        placeholder="Email"
-        value={email}
-        onChangeText={setEmail}
-        style={styles.input}
-      />
-      <TextInput
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        style={styles.input}
-      />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      <Pressable onPress={onSubmit} disabled={busy} style={styles.button}>
-        <Text style={styles.buttonText}>{busy ? 'Signing in…' : 'Sign in'}</Text>
-      </Pressable>
-      <Link href="/sign-up" style={styles.link}>
-        Create an account
-      </Link>
-    </View>
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
+        <View style={styles.plus}>
+          <Text style={styles.plusMark}>+</Text>
+        </View>
+        <Text style={styles.title}>Remember</Text>
+        <Text style={styles.subtitle}>Sign in to see your reminders on this device and on the web.</Text>
+        <TextInput
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="Email"
+          placeholderTextColor={theme.faint}
+          value={email}
+          onChangeText={setEmail}
+          style={styles.input}
+        />
+        <TextInput
+          placeholder="Password"
+          placeholderTextColor={theme.faint}
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          style={styles.input}
+        />
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        <Pressable onPress={onSubmit} disabled={busy} style={styles.button}>
+          <Text style={styles.buttonText}>{busy ? 'Signing in…' : 'Sign in'}</Text>
+        </Pressable>
+        <SocialSignIn onError={setError} onBusy={setBusy} />
+        <Link href="/sign-up" style={styles.link}>
+          Create an account
+        </Link>
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: theme.bg,
+  },
   container: {
     flex: 1,
     justifyContent: 'center',
     padding: 24,
     gap: 12,
-    backgroundColor: '#fff',
+  },
+  plus: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: theme.greenDeep,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusMark: {
+    color: '#F4FFFB',
+    fontSize: 32,
+    fontWeight: '500',
+    marginTop: -2,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
+    fontSize: 36,
+    fontWeight: '800',
+    color: theme.text,
   },
   subtitle: {
     fontSize: 16,
-    color: '#555',
+    color: theme.muted,
     marginBottom: 8,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
+    borderColor: theme.line,
+    backgroundColor: theme.card,
+    color: theme.text,
+    borderRadius: 14,
     paddingHorizontal: 12,
     minHeight: 48,
     fontSize: 16,
   },
   button: {
-    backgroundColor: '#1f6feb',
-    borderRadius: 10,
-    minHeight: 48,
+    backgroundColor: theme.green,
+    borderRadius: 16,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
   },
   buttonText: {
-    color: '#fff',
+    color: theme.greenInk,
     fontSize: 16,
     fontWeight: '700',
   },
   error: {
-    color: '#c62828',
+    color: theme.danger,
   },
   link: {
-    color: '#1f6feb',
+    color: theme.green,
     textAlign: 'center',
     marginTop: 8,
+    fontFamily: theme.fontFamily,
   },
 });

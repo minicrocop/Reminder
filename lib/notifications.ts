@@ -17,6 +17,14 @@ if (Platform.OS !== 'web') {
   });
 }
 
+export async function notificationPermissionStatus(): Promise<'granted' | 'denied' | 'undetermined' | 'unavailable'> {
+  if (Platform.OS === 'web') return 'unavailable';
+  const current = await Notifications.getPermissionsAsync();
+  if (current.status === 'granted') return 'granted';
+  if (current.status === 'denied') return 'denied';
+  return 'undetermined';
+}
+
 export async function prepareNotifications(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
 

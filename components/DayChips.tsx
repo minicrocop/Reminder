@@ -1,5 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Text } from '@/components/AppText';
+
+import { theme } from '@/constants/theme';
 import { DAY_OPTIONS } from '@/lib/schedule';
 
 type Props = {
@@ -40,17 +43,20 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#ececec',
+    backgroundColor: theme.cardRaised,
+    borderWidth: 1,
+    borderColor: theme.line,
   },
   chipSelected: {
-    backgroundColor: '#1f6feb',
+    backgroundColor: theme.green,
+    borderColor: theme.green,
   },
   label: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#222',
+    color: theme.text,
   },
   labelSelected: {
-    color: '#fff',
+    color: theme.greenInk,
   },
 });

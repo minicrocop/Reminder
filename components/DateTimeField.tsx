@@ -1,6 +1,9 @@
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/AppText';
+import { theme } from '@/constants/theme';
 
 type Props = {
   label: string;
@@ -34,7 +37,13 @@ export function DateTimeField({ label, value, mode, onChange }: Props) {
         <Text style={styles.value}>{text}</Text>
       )}
       {open ? (
-        <DateTimePicker value={value} mode={mode} display={Platform.OS === 'ios' ? 'spinner' : 'default'} onChange={handleChange} />
+        <DateTimePicker
+          value={value}
+          mode={mode}
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={handleChange}
+          themeVariant="dark"
+        />
       ) : null}
     </View>
   );
@@ -46,7 +55,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    color: '#555',
+    color: theme.muted,
   },
   button: {
     minHeight: 44,
@@ -54,6 +63,7 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 18,
-    color: '#111',
+    color: theme.text,
+    fontFamily: theme.fontFamily,
   },
 });

@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
-import { ApiError, fetchMe, signIn, signOut, signUp } from './api';
+import { ApiError, deleteAccount, fetchMe, signIn, signInWithProvider, signOut, signUp } from './api';
 import { clearCache } from './cache';
 import { readToken, writeToken } from './storage';
 import type { User } from './types';
@@ -10,8 +10,10 @@ type SessionValue = {
   token: string | null;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
+  signInWithProvider: (provider: 'google' | 'apple', idToken: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -60,6 +62,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
         const result = await signIn(email, password);
         await applySession(result.token, result.user);
       },
+      signInWithProvider: async (provider, idToken) => {
+        const result = await signInWithProvider(provider, idToken);
+        await applySession(result.token, result.user);
+      },
       signUp: async (email, password) => {
         const result = await signUp(email, password);
         await applySession(result.token, result.user);
@@ -72,6 +78,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
             // Local sign-out still proceeds if the server is unreachable.
           }
         }
+        await writeToken(null);
+        await clearCache();
+        setToken(null);
+        setUser(null);
+      },
+      deleteAccount: async (password) => {
+        if (!token) throw new Error('Sign in required');
+        await deleteAccount(token, password);
         await writeToken(null);
         await clearCache();
         setToken(null);

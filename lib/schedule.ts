@@ -12,6 +12,7 @@ export const DAY_OPTIONS = [
 
 export const ALL_DAYS_MASK = 127;
 export const MISSED_LOOKBACK_DAYS = 14;
+export const HABIT_GRACE_MS = 60 * 60 * 1000;
 
 export function minutesFromDate(date: Date): number {
   return date.getHours() * 60 + date.getMinutes();
@@ -69,6 +70,18 @@ export function formatWhen(timestamp: number): string {
   });
 }
 
+export function formatHistoryStamp(timestamp: number): string {
+  const date = new Date(timestamp);
+  const day = date.toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return `${day} · ${time}`;
+}
+
 export function isPastDue(scheduledFor: number, now: number): boolean {
   return scheduledFor <= now;
 }
@@ -83,30 +96,49 @@ function completionKey(reminderId: string, scheduledFor: number): string {
   return `${reminderId}:${scheduledFor}`;
 }
 
-export function completionSet(completions: Completion[]): Set<string> {
-  const keys = new Set<string>();
+export function completionMap(completions: Completion[]): Map<string, Completion> {
+  const rows = new Map<string, Completion>();
   for (const completion of completions) {
     if (completion.reminderId) {
-      keys.add(completionKey(completion.reminderId, completion.scheduledFor));
+      rows.set(completionKey(completion.reminderId, completion.scheduledFor), completion);
     }
   }
-  return keys;
+  return rows;
 }
+
+export function completionSet(completions: Completion[]): Set<string> {
+  return new Set(completionMap(completions).keys());
+}
+
+export function isHabitLate(scheduledFor: number, now: number): boolean {
+  return now >= scheduledFor + HABIT_GRACE_MS;
+}
+
+export type HabitStatus = 'pending' | 'done' | 'skipped';
 
 export type HabitRow = {
   reminder: Reminder;
   scheduledFor: number;
   overdue: boolean;
   missed: boolean;
+  status: HabitStatus;
 };
 
-export function habitRows(reminders: Reminder[], completions: Completion[], now: Date): {
+export function habitRows(
+  reminders: Reminder[],
+  completions: Completion[],
+  viewDay: Date,
+  clock: Date = viewDay
+): {
   today: HabitRow[];
   missed: HabitRow[];
   otherDays: Reminder[];
 } {
-  const done = completionSet(completions);
-  const todayStart = startOfLocalDay(now);
+  const recorded = completionMap(completions);
+  const viewStart = startOfLocalDay(viewDay);
+  const clockStart = startOfLocalDay(clock);
+  const viewingPast = viewStart.getTime() < clockStart.getTime();
+  const viewingToday = viewStart.getTime() === clockStart.getTime();
   const today: HabitRow[] = [];
   const missed: HabitRow[] = [];
   const otherDays: Reminder[] = [];
@@ -114,32 +146,37 @@ export function habitRows(reminders: Reminder[], completions: Completion[], now:
   for (const reminder of reminders) {
     if (reminder.kind !== 'daily') continue;
 
-    if (habitOccursOn(reminder.days, now)) {
-      const scheduledFor = occurrenceAt(now, reminder.minutes);
-      if (!done.has(completionKey(reminder.id, scheduledFor))) {
-        today.push({
-          reminder,
-          scheduledFor,
-          overdue: isPastDue(scheduledFor, now.getTime()),
-          missed: false,
-        });
-      }
+    const createdDay = startOfLocalDay(new Date(reminder.createdAt));
+    if (habitOccursOn(reminder.days, viewDay) && viewStart.getTime() >= createdDay.getTime()) {
+      const scheduledFor = occurrenceAt(viewDay, reminder.minutes);
+      const completion = recorded.get(completionKey(reminder.id, scheduledFor));
+      const status: HabitStatus = completion ? (completion.status === 'skipped' ? 'skipped' : 'done') : 'pending';
+      today.push({
+        reminder,
+        scheduledFor,
+        overdue:
+          status === 'pending' &&
+          (viewingPast || (viewingToday && isHabitLate(scheduledFor, clock.getTime()))),
+        missed: false,
+        status,
+      });
     } else {
       otherDays.push(reminder);
     }
 
-    const createdDay = startOfLocalDay(new Date(reminder.createdAt));
+    if (!viewingToday) continue;
     for (let offset = 1; offset <= MISSED_LOOKBACK_DAYS; offset += 1) {
-      const day = addDays(todayStart, -offset);
+      const day = addDays(clockStart, -offset);
       if (day.getTime() < createdDay.getTime()) break;
       if (!habitOccursOn(reminder.days, day)) continue;
       const scheduledFor = occurrenceAt(day, reminder.minutes);
-      if (done.has(completionKey(reminder.id, scheduledFor))) continue;
+      if (recorded.has(completionKey(reminder.id, scheduledFor))) continue;
       missed.push({
         reminder,
         scheduledFor,
         overdue: true,
         missed: true,
+        status: 'pending',
       });
     }
   }
@@ -152,5 +189,37 @@ export function habitRows(reminders: Reminder[], completions: Completion[], now:
 }
 
 export function historyRows(completions: Completion[]): Completion[] {
-  return [...completions].sort((a, b) => b.completedAt - a.completedAt);
+  return completions
+    .filter((completion) => completion.kind === 'once')
+    .sort((a, b) => b.completedAt - a.completedAt);
+}
+
+export function isoDay(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function parseIsoDay(value: string | undefined): Date | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split('-').map(Number);
+  const parsed = new Date(year, month - 1, day);
+  if (parsed.getFullYear() !== year || parsed.getMonth() !== month - 1 || parsed.getDate() !== day) return null;
+  return startOfLocalDay(parsed);
+}
+
+export function sameLocalDay(left: Date, right: Date): boolean {
+  return startOfLocalDay(left).getTime() === startOfLocalDay(right).getTime();
+}
+
+export function monthCells(year: number, month: number): (Date | null)[] {
+  const first = new Date(year, month, 1);
+  const startOffset = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells: (Date | null)[] = [];
+  for (let index = 0; index < startOffset; index += 1) cells.push(null);
+  for (let day = 1; day <= daysInMonth; day += 1) cells.push(new Date(year, month, day));
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
 }

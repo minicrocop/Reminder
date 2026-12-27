@@ -1,4 +1,4 @@
-import type { Completion, Reminder, Snapshot, User } from './types';
+import type { Completion, Group, Reminder, Snapshot, User } from './types';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8787';
 
@@ -50,8 +50,19 @@ export function signIn(email: string, password: string) {
   });
 }
 
+export function signInWithProvider(provider: 'google' | 'apple', idToken: string) {
+  return request<{ token: string; user: User }>('/auth/oauth', {
+    method: 'POST',
+    body: { provider, idToken },
+  });
+}
+
 export function signOut(token: string) {
   return request<{ ok: boolean }>('/auth/logout', { method: 'POST', token });
+}
+
+export function deleteAccount(token: string, password: string) {
+  return request<{ ok: boolean }>('/auth/delete', { method: 'POST', token, body: { password } });
 }
 
 export function fetchMe(token: string) {
@@ -71,6 +82,7 @@ export function createReminder(
     minutes: number;
     days: number;
     scheduledAt: number | null;
+    groupId: string | null;
   }
 ) {
   return request<{ reminder: Reminder }>('/reminders', { method: 'POST', token, body });
@@ -85,6 +97,7 @@ export function updateReminder(
     minutes: number;
     days: number;
     scheduledAt: number | null;
+    groupId: string | null;
   }
 ) {
   return request<{ reminder: Reminder }>(`/reminders/${id}`, { method: 'PATCH', token, body });
@@ -100,4 +113,40 @@ export function completeReminder(token: string, id: string, scheduledFor?: numbe
     token,
     body: scheduledFor == null ? {} : { scheduledFor },
   });
+}
+
+export function skipReminder(token: string, id: string, scheduledFor: number) {
+  return request<{ completion: Completion; snapshot: Snapshot }>(`/reminders/${id}/skip`, {
+    method: 'POST',
+    token,
+    body: { scheduledFor },
+  });
+}
+
+export function uncompleteReminder(token: string, id: string, scheduledFor: number) {
+  return request<{ snapshot: Snapshot }>(`/reminders/${id}/uncomplete`, {
+    method: 'POST',
+    token,
+    body: { scheduledFor },
+  });
+}
+
+export function deleteCompletion(token: string, id: string) {
+  return request<{ snapshot: Snapshot }>(`/completions/${id}`, { method: 'DELETE', token });
+}
+
+export function clearHistory(token: string) {
+  return request<{ snapshot: Snapshot }>('/completions', { method: 'DELETE', token });
+}
+
+export function createGroup(token: string, body: { id: string; name: string; color: string }) {
+  return request<{ group: Group; snapshot: Snapshot }>('/groups', { method: 'POST', token, body });
+}
+
+export function updateGroup(token: string, id: string, body: { name: string; color: string }) {
+  return request<{ group: Group; snapshot: Snapshot }>(`/groups/${id}`, { method: 'PATCH', token, body });
+}
+
+export function deleteGroup(token: string, id: string) {
+  return request<{ snapshot: Snapshot }>(`/groups/${id}`, { method: 'DELETE', token });
 }

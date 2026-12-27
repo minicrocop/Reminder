@@ -3,7 +3,9 @@
  * https://docs.expo.io/guides/color-schemes/
  */
 import type { ComponentProps } from 'react';
-import { Text as DefaultText, View as DefaultView } from 'react-native';
+import { View as DefaultView } from 'react-native';
+
+import { Text as DefaultText } from '@/components/AppText';
 
 import { useColorScheme } from './useColorScheme';
 

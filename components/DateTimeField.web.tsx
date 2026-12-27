@@ -1,4 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { Text } from '@/components/AppText';
+import { theme } from '@/constants/theme';
 
 type Props = {
   label: string;
@@ -37,7 +40,17 @@ export function DateTimeField({ label, value, mode, onChange }: Props) {
           }
           onChange(next);
         }}
-        style={{ fontSize: 18, padding: 8 }}
+        style={{
+          fontFamily: theme.fontFamily,
+          fontSize: 18,
+          fontWeight: 400,
+          padding: 8,
+          color: theme.text,
+          backgroundColor: theme.card,
+          border: `1px solid ${theme.line}`,
+          borderRadius: 12,
+          colorScheme: 'dark',
+        }}
       />
     </View>
   );
@@ -49,6 +62,6 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    color: '#555',
+    color: theme.muted,
   },
 });
