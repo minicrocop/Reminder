@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
@@ -25,6 +26,7 @@ import {
   updateReminder,
 } from './api';
 import { readCache, writeCache } from './cache';
+import { syncHabitDay } from './habitDay';
 import { rescheduleNotifications } from './notifications';
 import { useSession } from './session';
 import type { Group, Reminder, Snapshot } from './types';
@@ -70,6 +72,7 @@ export function RemindersProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [createdGroupId, setCreatedGroupId] = useState<string | null>(null);
+  const refreshQueue = useRef(Promise.resolve());
 
   const applySnapshot = useCallback(
     async (next: Snapshot) => {
@@ -82,32 +85,47 @@ export function RemindersProvider({ children }: PropsWithChildren) {
         })),
       };
       setSnapshot(normalized);
-      if (user) await writeCache(user.id, normalized);
+      let cacheError: unknown = null;
+      if (user) {
+        try {
+          await writeCache(user.id, normalized);
+        } catch (caught) {
+          cacheError = caught;
+        }
+      }
       await rescheduleNotifications(normalized);
+      if (cacheError) throw cacheError;
     },
     [user]
   );
 
-  const refresh = useCallback(async () => {
-    if (!token || !user) {
-      setSnapshot(emptySnapshot);
-      return;
-    }
-    setLoading(true);
-    try {
-      const next = await fetchSnapshot(token);
-      await applySnapshot(next);
-      setError(null);
-    } catch (caught) {
-      const cached = await readCache(user.id);
-      if (cached) {
-        setSnapshot(cached);
-        await rescheduleNotifications(cached);
+  const refresh = useCallback(() => {
+    const run = refreshQueue.current.then(async () => {
+      if (!token || !user) {
+        setSnapshot(emptySnapshot);
+        return;
       }
-      setError(caught instanceof Error ? caught.message : 'Could not load reminders');
-    } finally {
-      setLoading(false);
-    }
+      setLoading(true);
+      try {
+        const next = await fetchSnapshot(token);
+        await applySnapshot(next);
+        setError(null);
+      } catch (caught) {
+        const cached = await readCache(user.id);
+        if (cached) {
+          setSnapshot(cached);
+          await rescheduleNotifications(cached);
+        }
+        setError(caught instanceof Error ? caught.message : 'Could not load reminders');
+      } finally {
+        setLoading(false);
+      }
+    });
+    refreshQueue.current = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
   }, [applySnapshot, token, user]);
 
   useEffect(() => {
@@ -116,7 +134,10 @@ export function RemindersProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
+      if (state === 'active') {
+        syncHabitDay();
+        refresh();
+      }
     });
     return () => subscription.remove();
   }, [refresh]);

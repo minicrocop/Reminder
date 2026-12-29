@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { createApp } from './app.mjs';
+import { oauthAudiences } from './oauth.mjs';
 
 async function withServer(run, options = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'reminders-'));
@@ -373,6 +374,16 @@ test('skipping a habit records a skipped completion and stays scoped', async () 
     assert.equal(unchecked.data.snapshot.completions.length, 0);
     assert.equal(unchecked.data.snapshot.reminders.length, 1);
   });
+});
+
+test('google audiences come from the configured client IDs', () => {
+  const audiences = oauthAudiences({
+    GOOGLE_CLIENT_IDS: 'web-client.apps.googleusercontent.com, ios-client.apps.googleusercontent.com',
+  });
+  assert.deepEqual(audiences.google, [
+    'web-client.apps.googleusercontent.com',
+    'ios-client.apps.googleusercontent.com',
+  ]);
 });
 
 test('google and apple sign-in create a session and stay scoped', async () => {

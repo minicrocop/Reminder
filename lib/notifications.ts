@@ -41,6 +41,12 @@ export async function prepareNotifications(): Promise<boolean> {
     const requested = await Notifications.requestPermissionsAsync();
     status = requested.status;
   }
+  if (status === 'granted' && Platform.OS === 'android') {
+    const exact = await Notifications.getExactAlarmPermissionsAsync();
+    if (!exact.granted) {
+      await Notifications.requestExactAlarmPermissionsAsync();
+    }
+  }
   return status === 'granted';
 }
 
@@ -67,6 +73,7 @@ export async function rescheduleNotifications(snapshot: Snapshot): Promise<void>
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: reminder.scheduledAt,
           channelId: CHANNEL_ID,
+          delivery: 'alarmClock',
         },
       });
       continue;
@@ -90,6 +97,7 @@ export async function rescheduleNotifications(snapshot: Snapshot): Promise<void>
           hour: Math.floor(reminder.minutes / 60),
           minute: reminder.minutes % 60,
           channelId: CHANNEL_ID,
+          delivery: 'alarmClock',
         },
       });
     }

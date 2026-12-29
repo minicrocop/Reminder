@@ -9,7 +9,7 @@ import { EmptyCard } from '@/components/EmptyCard';
 import { HeaderActions } from '@/components/HeaderActions';
 import { SwipeRow } from '@/components/SwipeRow';
 import { theme } from '@/constants/theme';
-import { setHabitDay, useHabitDay } from '@/lib/habitDay';
+import { setHabitDay, syncHabitDay, useHabitDay } from '@/lib/habitDay';
 import { useReminders } from '@/lib/reminders';
 import { addDays, formatClock, formatWhen, habitRows, sameLocalDay } from '@/lib/schedule';
 
@@ -35,9 +35,15 @@ export default function HabitsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setClock(new Date());
+      const now = new Date();
+      syncHabitDay(now);
+      setClock(now);
       refresh();
-      const timer = setInterval(() => setClock(new Date()), 30_000);
+      const timer = setInterval(() => {
+        const next = new Date();
+        syncHabitDay(next);
+        setClock(next);
+      }, 30_000);
       return () => clearInterval(timer);
     }, [refresh])
   );

@@ -1,6 +1,11 @@
+import { Platform } from 'react-native';
+
 import type { Completion, Group, Reminder, Snapshot, User } from './types';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://127.0.0.1:8787';
+// Web talks to the page origin so Metro can forward account requests to the API.
+// Native still calls the local account server directly.
+const API_URL =
+  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'web' ? '' : 'http://127.0.0.1:8787');
 
 export class ApiError extends Error {
   status: number;
