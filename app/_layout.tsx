@@ -1,10 +1,11 @@
-import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform, View } from 'react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { theme } from '@/constants/theme';
 import { RemindersProvider } from '@/lib/reminders';
 import { SessionProvider, useSession } from '@/lib/session';
 
@@ -16,47 +17,76 @@ export const unstable_settings = {
 
 SplashScreen.preventAutoHideAsync();
 
+const navigationTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: theme.bg,
+    card: theme.bg,
+    text: theme.text,
+    border: theme.line,
+    primary: theme.green,
+  },
+};
+
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-  });
-
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
-
-  if (!loaded) return null;
-
   return (
     <SessionProvider>
-      <RootLayoutNav fontsLoaded={loaded} />
+      <RootLayoutNav />
     </SessionProvider>
   );
 }
 
-function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
-  const colorScheme = useColorScheme();
+function RootLayoutNav() {
   const { isLoading, token } = useSession();
 
   useEffect(() => {
-    if (fontsLoaded && !isLoading) SplashScreen.hideAsync();
-  }, [fontsLoaded, isLoading]);
+    if (!isLoading) SplashScreen.hideAsync();
+  }, [isLoading]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const style = document.createElement('style');
+    style.textContent = `
+      html, body, input, textarea, button, select {
+        font-family: ${theme.fontFamily};
+      }
+    `;
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, []);
 
   if (isLoading) return null;
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={navigationTheme}>
+      <StatusBar style="light" />
       <RemindersProvider>
-        <Stack>
-          <Stack.Protected guard={!token} redirectTo="(tabs)">
-            <Stack.Screen name="sign-in" options={{ title: 'Sign in' }} />
-            <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
-          </Stack.Protected>
-          <Stack.Protected guard={!!token} redirectTo="sign-in">
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="create" options={{ title: 'New reminder', presentation: 'modal' }} />
-          </Stack.Protected>
-        </Stack>
+        <View style={{ flex: 1, backgroundColor: theme.bg, alignItems: 'center' }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: 430 }}>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: theme.bg },
+              }}>
+              <Stack.Protected guard={!token} redirectTo="(tabs)">
+                <Stack.Screen name="sign-in" />
+                <Stack.Screen name="sign-up" />
+              </Stack.Protected>
+              <Stack.Protected guard={!!token} redirectTo="sign-in">
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="create" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="group-form" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="history-item" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="habit-calendar" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="reminder-calendar" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="settings" options={{ presentation: 'modal' }} />
+              </Stack.Protected>
+            </Stack>
+          </View>
+        </View>
       </RemindersProvider>
     </ThemeProvider>
   );

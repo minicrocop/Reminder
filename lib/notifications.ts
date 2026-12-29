@@ -17,6 +17,14 @@ if (Platform.OS !== 'web') {
   });
 }
 
+export async function notificationPermissionStatus(): Promise<'granted' | 'denied' | 'undetermined' | 'unavailable'> {
+  if (Platform.OS === 'web') return 'unavailable';
+  const current = await Notifications.getPermissionsAsync();
+  if (current.status === 'granted') return 'granted';
+  if (current.status === 'denied') return 'denied';
+  return 'undetermined';
+}
+
 export async function prepareNotifications(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
 
@@ -32,6 +40,12 @@ export async function prepareNotifications(): Promise<boolean> {
   if (status !== 'granted') {
     const requested = await Notifications.requestPermissionsAsync();
     status = requested.status;
+  }
+  if (status === 'granted' && Platform.OS === 'android') {
+    const exact = await Notifications.getExactAlarmPermissionsAsync();
+    if (!exact.granted) {
+      await Notifications.requestExactAlarmPermissionsAsync();
+    }
   }
   return status === 'granted';
 }
@@ -59,6 +73,7 @@ export async function rescheduleNotifications(snapshot: Snapshot): Promise<void>
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: reminder.scheduledAt,
           channelId: CHANNEL_ID,
+          delivery: 'alarmClock',
         },
       });
       continue;
@@ -82,6 +97,7 @@ export async function rescheduleNotifications(snapshot: Snapshot): Promise<void>
           hour: Math.floor(reminder.minutes / 60),
           minute: reminder.minutes % 60,
           channelId: CHANNEL_ID,
+          delivery: 'alarmClock',
         },
       });
     }
